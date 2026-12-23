@@ -23,6 +23,10 @@ python3 build_sat.py        # → sat/index.html 생성
 | sat_css.txt | 추가 화면 스타일 |
 | sat_keybox.txt, sat_src.txt, sat_trfsec.txt | 키 입력 칸, 출처 문구, "화물차 통행량과 사고" 섹션 문구 |
 | site/data/*.json | 데모에 들어가는 데이터(사고+관측 날씨, 고속도로, 휴게소, 행정경계, 사고 시각 전국 날씨, 화물차 통행량) |
+| update_headlines.py | 무료 Gemini Flash-Lite + 사고·기상·AVC 요약으로 정적 대화체 안전 헤드라인 100개 생성 |
+| site/data/headlines.json | GitHub Actions가 갱신하는 100개 정적 헤드라인 풀 |
+
+헤드라인을 로컬에서 갱신하려면 저장소 루트 `.env`에 `GEMINI_API_KEY`를 설정하고 `python 소스/update_headlines.py`를 실행하세요. 실제 뉴스 검색 없이 기존 데이터로만 생성하며, JSON과 루트 `index.html`을 함께 갱신합니다. Actions에서는 `GEMINI_API_KEY` 저장소 Secret을 사용하며 키는 빌드 결과나 브라우저에 포함되지 않습니다.
 
 ## 데이터를 처음부터 다시 만들 때 (원자료는 `예방의학교실_교통량` 폴더)
 1. 기상청: `기상자료_받기.command` → `기상청_ASOS/합치기.py` → `사고_기상결합_2023_2025.csv`

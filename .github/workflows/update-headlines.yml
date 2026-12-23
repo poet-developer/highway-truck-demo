@@ -1,0 +1,39 @@
+name: Update truck safety headlines
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-headlines-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Generate and build data-based headlines
+        run: python 소스/update_headlines.py
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - name: Publish generated page and headline cache
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html 소스/site/data/headlines.json
+          if git diff --cached --quiet; then
+            echo "Static page and headlines are already up to date."
+          else
+            git commit -m "Update truck safety headlines"
+            git push
+          fi

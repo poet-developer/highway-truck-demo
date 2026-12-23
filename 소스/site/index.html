@@ -40,6 +40,52 @@ header p{margin:10px 0 0;color:var(--mute);max-width:70ch}
 </header>
 
 <style>
+.headlines{margin-top:24px;border:2px solid var(--ink);border-radius:8px;padding:18px 20px}
+.headlines-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:8px}
+.headlines h2{font-size:clamp(22px,3vw,28px);font-weight:800}
+.headlines-note{color:var(--mute);font-size:12px}
+.headline-list{display:block;margin:0;padding-left:1.8em}
+.headline-list li{padding:0;border-bottom:1px solid var(--line)}
+.headline-list li::marker{color:var(--blue);font-weight:800}
+.headline-list button{display:block;width:100%;padding:9px 4px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:16px;font-weight:700;text-align:left;cursor:pointer}
+.headline-list button:hover{text-decoration:underline;color:var(--blue)}
+.headline-list li.headline-wave{animation:headline-wave-in .7s cubic-bezier(.2,.75,.25,1) both}
+@keyframes headline-wave-in{from{opacity:.45;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.headline-list li.headline-wave{animation:none}}
+.headline-dialog{width:min(620px,calc(100% - 32px));max-height:min(80vh,700px);padding:0;border:1px solid rgb(255 255 255/.45);border-radius:16px;background:color-mix(in srgb,var(--bg) 78%,transparent);color:var(--ink);box-shadow:0 24px 80px rgb(0 0 0/.32);backdrop-filter:blur(24px) saturate(150%);-webkit-backdrop-filter:blur(24px) saturate(150%)}
+.headline-dialog::backdrop{background:rgb(8 14 24/.48);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+.headline-dialog-inner{padding:24px}
+.headline-dialog-head{display:flex;align-items:start;justify-content:space-between;gap:16px}
+.headline-dialog h3{font-size:clamp(22px,5vw,30px);line-height:1.3}
+.headline-dialog-close{flex:none;width:38px;height:38px;border:1px solid var(--line);border-radius:50%;background:color-mix(in srgb,var(--bg) 75%,transparent);color:var(--ink);font-size:22px;cursor:pointer}
+.headline-dialog-label{margin:20px 0 4px;color:#9a5b00;font-size:12px;font-weight:800}
+.headline-dialog-summary{font-size:17px}
+.headline-dialog-action,.headline-dialog-basis{margin-top:20px;padding:12px 14px;border-left:4px solid var(--amber);border-radius:0 8px 8px 0;background:color-mix(in srgb,var(--amber) 10%,transparent)}
+.headline-dialog-basis{border-left-color:var(--blue);font-size:14px}
+.headline-dialog time{display:block;margin-top:20px;color:var(--mute);font-size:12px}
+</style>
+<section class="wrap headlines" aria-labelledby="headlines-title">
+  <div class="headlines-head">
+    <h2 id="headlines-title">화물차 안전 헤드라인</h2>
+    <span class="headlines-note">100개 중 무작위 10개 · 10초마다 그룹 교체 · 실시간 사고 정보 아님</span>
+  </div>
+  <ol id="headline-list" class="headline-list"></ol>
+</section>
+<dialog id="headline-dialog" class="headline-dialog" aria-labelledby="headline-dialog-title">
+  <div class="headline-dialog-inner">
+    <div class="headline-dialog-head">
+      <h3 id="headline-dialog-title"></h3>
+      <button id="headline-dialog-close" class="headline-dialog-close" type="button" aria-label="닫기">×</button>
+    </div>
+    <p class="headline-dialog-label">AI 생성 데이터 브리핑</p>
+    <p id="headline-dialog-summary" class="headline-dialog-summary"></p>
+    <p class="headline-dialog-action"><b>운전자 행동</b><br><span id="headline-dialog-action"></span></p>
+    <p class="headline-dialog-basis"><b>데이터 근거</b><br><span id="headline-dialog-basis"></span></p>
+    <time id="headline-dialog-time"></time>
+  </div>
+</dialog>
+
+<style>
 .main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:18px;margin-top:8px}
 #map{position:relative;height:min(74vh,700px);min-height:440px;background:linear-gradient(180deg,light-dark(#8fb8e6,#060b14) 0%,light-dark(#cfe2f3,#0c1626) 30%,var(--sea) 52%);border:2px solid var(--ink);border-radius:4px;overflow:hidden;touch-action:none}
 #map canvas{outline:none}
@@ -223,6 +269,117 @@ footer a{color:inherit}
     </ul>
   </div>
 </footer>
+
+<script>
+{
+  const list = document.getElementById('headline-list');
+  const dialog = document.getElementById('headline-dialog');
+  const generatedAt = document.getElementById('headline-dialog-time');
+  const cacheKey = 'truck-safety-headlines-v1';
+  const headlinesUrl = new URL('./소스/site/data/headlines.json', document.baseURI);
+  const embeddedFeed = window.HEADLINES;
+  let renderedFeed = '';
+  let rotationTimer = 0;
+  const validFeed = value => value && Array.isArray(value.headlines) && value.headlines.length === 100 &&
+    value.headlines.every(item => item && typeof item.title === 'string' && typeof item.summary === 'string' &&
+      typeof item.safety_action === 'string' && typeof item.basis === 'string' && item.type === 'safety');
+  const render = feed => {
+    const signature = JSON.stringify(feed);
+    if (signature === renderedFeed) return;
+    renderedFeed = signature;
+    clearInterval(rotationTimer);
+    list.replaceChildren();
+    const makeRandomGroups = headlines => {
+      const shuffled = headlines.slice();
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      const groups = [];
+      for (let i = 0; i < shuffled.length; i += 10) groups.push(shuffled.slice(i, i + 10));
+      return groups;
+    };
+    let groups = makeRandomGroups(feed.headlines), groupIndex = 0;
+    const updateRow = (row, item, index, animate) => {
+      const button = row.querySelector('button');
+      button.textContent = item.title;
+      button.onclick = () => {
+        document.getElementById('headline-dialog-title').textContent = item.title;
+        document.getElementById('headline-dialog-summary').textContent = item.summary;
+        document.getElementById('headline-dialog-action').textContent = item.safety_action;
+        document.getElementById('headline-dialog-basis').textContent = item.basis;
+        generatedAt.textContent = `생성 시각: ${feed.generated_at} · 사고·기상 과거 자료 기반`;
+        dialog.showModal();
+      };
+      if (animate) {
+        row.classList.remove('headline-wave');
+        row.style.animationDelay = `${index * 65}ms`;
+        void row.offsetWidth;
+        row.classList.add('headline-wave');
+      }
+    };
+    groups[groupIndex].forEach((item, index) => {
+      const row = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('aria-haspopup', 'dialog');
+      row.append(button);
+      list.append(row);
+      updateRow(row, item, index, false);
+    });
+    rotationTimer = setInterval(() => {
+      groupIndex++;
+      if (groupIndex === groups.length) {
+        groups = makeRandomGroups(feed.headlines);
+        groupIndex = 0;
+      }
+      Array.from(list.children).forEach((row, index) => updateRow(row, groups[groupIndex][index], index, true));
+    }, 10_000);
+  };
+  document.getElementById('headline-dialog-close').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog) dialog.close();
+  });
+  const showCached = () => {
+    const candidates = validFeed(embeddedFeed) ? [embeddedFeed] : [];
+    try {
+      const cached = JSON.parse(localStorage.getItem(cacheKey) || 'null');
+      if (validFeed(cached)) candidates.push(cached);
+    } catch (error) {
+      console.warn('저장된 안전 헤드라인 캐시를 읽지 못했습니다.', error);
+    }
+    const latest = candidates.sort((a, b) => Date.parse(b.generated_at) - Date.parse(a.generated_at))[0];
+    if (!latest) return false;
+    render(latest);
+    return true;
+  };
+  const refresh = async () => {
+    try {
+      const response = await fetch(headlinesUrl, {cache: 'no-cache'});
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const feed = await response.json();
+      if (!validFeed(feed)) throw new Error('헤드라인 JSON 형식이 올바르지 않습니다.');
+      render(feed);
+      try {
+        localStorage.setItem(cacheKey, JSON.stringify(feed));
+      } catch (error) {
+        console.warn('안전 헤드라인을 브라우저에 캐시하지 못했습니다.', error);
+      }
+    } catch (error) {
+      console.error('정적 안전 헤드라인을 갱신하지 못했습니다.', error);
+      if (showCached()) {
+        console.warn('브라우저 캐시에 저장된 헤드라인을 표시합니다.');
+      } else {
+        console.error('헤드라인이 아직 생성되지 않았습니다. GEMINI_API_KEY 설정 후 main에 push하세요.');
+        list.replaceChildren();
+      }
+    }
+  };
+  if (validFeed(embeddedFeed)) render(embeddedFeed);
+  refresh();
+  setInterval(refresh, 30 * 60 * 1000);
+}
+</script>
 
 <script src="https://unpkg.com/deck.gl@9.2.5/dist.min.js"></script>
 <script src="https://unpkg.com/@loaders.gl/terrain@4.2.1/dist/dist.min.js"></script>

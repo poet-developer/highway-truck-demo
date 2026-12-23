@@ -2,3 +2,7 @@
 vworld_key.js
 *API키*.txt
 소스/sat/
+.env
+.env.*
+!.env.example
+.gitignore

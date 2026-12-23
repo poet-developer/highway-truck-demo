@@ -13,3 +13,8 @@
 3. 커밋·푸시하면 1–2분 뒤 위 주소에 반영됩니다.
 
 기상청·도로공사 인증키는 이 저장소에 넣지 않습니다.
+
+## 화물차 안전 톱헤드라인
+- Gemini가 현재 시각·계절과 사고·기상·AVC 과거 데이터로 대화체 안전 헤드라인 100개를 작성합니다. 페이지에는 무작위 10개씩 표시하고 10초마다 다음 그룹으로 교체합니다. 수치는 검증된 데이터 근거와 함께 보여주며 과거 사고 자료(2023~2025)는 실시간 정보처럼 취급하지 않습니다.
+- 로컬 갱신: 새 Gemini API 키를 루트 `.env`의 `GEMINI_API_KEY=`에 설정한 뒤 `python 소스/update_headlines.py` 실행. 생성 JSON과 루트 `index.html`이 함께 갱신됩니다.
+- GitHub Pages 자동 갱신: 저장소 **Settings → Secrets and variables → Actions**에서 `GEMINI_API_KEY` Secret을 추가하세요. `main`에 push되거나 6시간마다 Actions가 JSON과 최신 생성본이 포함된 `index.html`을 재생성해 결과를 커밋합니다. 브라우저는 정적 JSON을 30분마다 다시 확인하고 마지막 결과를 로컬 캐시합니다.
